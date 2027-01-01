@@ -1,7 +1,7 @@
 {
-  "id": "lens.model",
+  "id": "lens.wander",
   "name": "Wander",
-  "description": "Built with Sculta (MIT). Shape 3D models by hand or in code and export them offline.",
+  "description": "Shape 3D models by hand or in code, together with an agent. Built with Sculta.",
   "version": "0.1.0",
   "kernel": ">=1 <2",
   "logo": "assets/logo.svg",
