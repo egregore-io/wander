@@ -78,3 +78,17 @@ export async function checkReplacementHistory(page) {
   await undo();
   assert.equal(await pane.locator("#name").textContent(), "box");
 }
+
+// Start in an empty pane. Invalid topology edits must not branch history.
+export async function checkShapingHistory(page) {
+  const pane = page.locator("#pane:visible");
+  const smooth = pane.locator('[data-flip="smooth"]');
+  await pane.locator('[data-new="box"]').click();
+  await smooth.click();
+  await pane.locator('#dock [data-do="undo"]').click();
+  assert.equal(await smooth.getAttribute("aria-pressed"), "false");
+  await pane.locator("canvas").focus();
+  for (const key of ["1", "a", "f", "m", "Control+Shift+z"])
+    await page.keyboard.press(key);
+  assert.equal(await smooth.getAttribute("aria-pressed"), "true");
+}

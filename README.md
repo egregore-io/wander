@@ -12,6 +12,12 @@ Choose **Cylinder**, click the Z end of the compass and select the top face. Pre
 
 **Tab** switches between objects and mesh editing. **1**, **2** and **3** select points, edges and faces. Shift-click extends a selection. Double-click selects a loop. Drag the arrows or use **G** to move, **R** to rotate and **S** to scale. **X**, **Y** or **Z** locks the axis during a gesture. Escape cancels. Click the viewport before using **Ctrl+Z** or **Ctrl+Shift+Z** for model history.
 
+## Shape a mesh
+
+In Edit mode, use **K** and click across a ring of quads to cut a loop. Select an edge or a simple rim, press **B**, and drag to bevel. Scroll during the bevel to round it. Click to confirm or press Escape to cancel.
+
+Press **O** to toggle soft influence. During a move, rotation or scale, scroll to change the reach. Press **M** to merge selected points at their center or **F** to fill a selected closed boundary. **Smooth** rounds the visible and exported surface with two subdivision passes. Toggle it off to see the original mesh.
+
 ## Apply code
 
 Open **Script**, replace the text and press **Ctrl+Enter** or **Apply**.
