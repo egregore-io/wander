@@ -12,6 +12,7 @@
     "build": "node scripts/pack-plugin.mjs",
     "test": "node --test engine/export.test.mjs",
     "build:core": "node scripts/build-core.mjs",
+    "verify:clean": "npm ci --ignore-scripts --no-audit --no-fund && npm run verify",
     "verify": "node scripts/verify.mjs"
   },
   "devDependencies": {
