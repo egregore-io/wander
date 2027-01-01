@@ -1,0 +1,35 @@
+{
+  "id": "lens.model",
+  "name": "Wander",
+  "description": "Built with Sculta (MIT). Shape 3D models by hand or in code and export them offline.",
+  "version": "0.1.0",
+  "kernel": ">=1 <2",
+  "logo": "assets/logo.svg",
+  "contributes": {
+    "surfaces": [
+      {
+        "id": "model",
+        "label": "Wander",
+        "slot": "main",
+        "chrome": "main",
+        "headerInset": "offset",
+        "restorableParams": ["projectId"]
+      }
+    ],
+    "panePicker": [
+      {
+        "id": "model",
+        "title": "Wander",
+        "surfaceId": "model",
+        "order": 92,
+        "live": true,
+        "hue": "rose",
+        "drawing": "frames",
+        "defaultRegion": "main",
+        "defaultPlacement": "tab"
+      }
+    ]
+  },
+  "capabilities": [],
+  "activation": ["onSurface:model"]
+}

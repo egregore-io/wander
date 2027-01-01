@@ -1,0 +1,15 @@
+{
+  "name": "wander",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Offline 3D modeling for Lens built with Sculta",
+  "engines": {"node": ">=22.18"},
+  "scripts": {
+    "build": "node scripts/pack-plugin.mjs",
+    "test": "node --test engine/export.test.mjs",
+    "build:core": "node scripts/build-core.mjs",
+    "verify": "node scripts/verify.mjs"
+  }
+}

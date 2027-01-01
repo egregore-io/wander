@@ -1,0 +1,97 @@
+<div class="room">
+  <div class="pane" id="pane">
+    <div class="head">
+      <span class="key" data-i="rail"></span><span class="dir">models /</span
+      ><b id="name">New model</b>
+      <div class="two" role="group" aria-label="Mode" style="margin-left: 6px">
+        <button data-mode="object" title="Move whole objects (Tab)">
+          Object</button
+        ><button data-mode="edit" title="Shape points, edges and faces (Tab)">
+          Edit
+        </button>
+      </div>
+      <i></i>
+      <div id="projects"></div>
+      <button
+        class="tool"
+        id="code"
+        title="Edit Sculta script"
+        aria-label="Script"
+        aria-pressed="false"
+      >
+        <i data-i="code"></i><span>Script</span>
+      </button>
+      <button
+        class="tool"
+        id="export"
+        title="Export"
+        aria-expanded="false"
+      ></button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas
+        id="view"
+        tabindex="0"
+        aria-label="The model. Right drag turns it, the wheel zooms."
+      ></canvas
+      ><svg id="over" aria-hidden="true"></svg>
+      <div id="box" hidden></div>
+      <div
+        class="rail"
+        id="rail"
+        role="toolbar"
+        aria-label="Tools"
+        aria-orientation="vertical"
+      ></div>
+      <div id="say" role="status" hidden></div>
+      <svg
+        id="ball"
+        viewBox="-42 -42 84 84"
+        role="group"
+        aria-label="Views"
+      ></svg>
+      <div id="facts"></div>
+      <div
+        class="dock"
+        id="dock"
+        role="toolbar"
+        aria-label="Selecting and helpers"
+      ></div>
+    </div>
+    <input type="file" id="file" accept=".obj,.stl" hidden />
+    <section id="script" hidden>
+      <header>
+        <strong>Sculta</strong>
+        <span role="status" id="result"></span>
+        <button id="source" hidden>Show the written script</button>
+        <button id="resume" hidden>Resume draft</button>
+        <button id="current">Current mesh</button>
+        <button id="apply" title="Apply (Ctrl + Enter)">Apply</button>
+      </header>
+      <p id="shaped" hidden>Shaped by hand since the last Apply</p>
+      <dialog id="replace" aria-label="Replace hand edits">
+        <form method="dialog">
+          <p>
+            Applying this script will replace your hand edits. You can undo this
+            change.
+          </p>
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="apply">Replace hand edits</button>
+        </form>
+      </dialog>
+      <textarea
+        aria-label="Sculta script"
+        spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
+        wrap="off"
+      ></textarea>
+    </section>
+    <div id="menu" class="menu" role="menu" hidden></div>
+    <div id="blankHistory" hidden>
+      <button data-do="undo" class="tool">Undo</button>
+      <button data-do="redo" class="tool">Redo</button>
+    </div>
+    <div id="empty" hidden></div>
+  </div>
+</div>
