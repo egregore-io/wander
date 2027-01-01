@@ -45,6 +45,8 @@ Lens code is MIT licensed. Sculta is MIT licensed by wrong-nebula and Sculta con
 
 ## Standalone package
 
-On Windows or Linux with Node.js 22.18 or later, run `npm test` and `npm run build`. No package install or Lens checkout is needed. The build packs a Lens source plugin with bundled Wasm, UI, manifest and notices into `dist/`. Lens supplies React and the public plugin interface when it bundles the UI. Run `npm run verify` to run the engine tests and verify the contents of the archive. Browser interaction checks in `tests/` take a Playwright page from an isolated Lens host.
+On Windows or Linux with Node.js 22.18 or later, run `npm ci --ignore-scripts` and `npm run verify` from this checkout. The build writes a prebuilt plugin archive and checksum to `dist/`. Use `npm run build` to package without the tests. No Lens checkout is required.
+
+The experimental package includes the manifest, logo, licenses, notices and one browser module with both Wasm engines and its worker embedded. Lens supplies React, React DOM and the JSX runtime. React is a development dependency for verification only. The package needs a compatible Lens plugin manager. Current bundled Lens builds still use the source entry. Browser interaction checks in `tests/` take a Playwright page from an isolated Lens host.
 
 For an optional native test and gesture module rebuild, provide rustc and its wasm32-unknown-unknown target and run `npm run build:core`. The upstream Sculta binary remains unchanged. See [third-party notices](THIRD_PARTY.md).

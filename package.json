@@ -5,11 +5,18 @@
   "type": "module",
   "license": "MIT",
   "description": "Shape 3D models by hand or in code, together with an agent. Built with Sculta.",
-  "engines": {"node": ">=22.18"},
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "build": "node scripts/pack-plugin.mjs",
     "test": "node --test engine/export.test.mjs",
     "build:core": "node scripts/build-core.mjs",
     "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }
