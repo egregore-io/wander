@@ -53,7 +53,15 @@ export function apply(core, g, x, me, objs, mirror) {
   );
   const out = new Float64Array(core.memory.buffer, core.points(), 3 * w.length);
   for (let i = 0; i < w.length; i++) {
-    if (!w[i]) continue;
+    if (!w[i]) {
+      // A shrinking soft radius can release a point before the drag ends.
+      if (g.soft) {
+        const { j, p } = g.list[i];
+        const target = me.m.v[j];
+        for (let k = 0; k < 3; k++) target[k] = p[k];
+      }
+      continue;
+    }
     const item = g.list[i],
       p = (objs[item.i] ?? me).m.v[item.j];
     p[0] = out[3 * i];

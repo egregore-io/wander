@@ -78,3 +78,93 @@ export async function checkReplacementHistory(page) {
   await undo();
   assert.equal(await pane.locator("#name").textContent(), "box");
 }
+
+// Start in an empty pane. Invalid topology edits must not branch history.
+export async function checkShapingHistory(page) {
+  const pane = page.locator("#pane:visible");
+  const smooth = pane.locator('[data-flip="smooth"]');
+  await pane.locator('[data-new="box"]').click();
+  await pane.locator('[data-tool="select"]').click();
+  await pane.locator('[data-eye="2+"]').click();
+  const canvas = pane.locator("canvas");
+  // Wait for the orbit to finish before picking the top face.
+  await page.waitForTimeout(550);
+  await canvas.click();
+  await smooth.click();
+  await pane.locator('#dock [data-do="undo"]').click();
+  assert.equal(await smooth.getAttribute("aria-pressed"), "false");
+  await pane.locator("canvas").focus();
+  for (const key of ["b", "2", "0", "Enter"]) await page.keyboard.press(key);
+  await pane.locator("#say").filter({ hasText: /smaller bevel/ }).waitFor();
+  assert.equal(await pane.locator('#dock [data-do="redo"]').isEnabled(), true);
+  for (const key of ["Escape", "1", "a", "f", "m", "Control+Shift+z"])
+    await page.keyboard.press(key);
+  assert.equal(await smooth.getAttribute("aria-pressed"), "true");
+}
+
+// Run in a new isolated project. Use the real model store and picker.
+export async function checkSmoothHistory(page, project) {
+  const {loopCut, smoothFits} = await import("../ui/mesh.js");
+  const mesh = {v: [], f: []};
+  for (let y = 0; y <= 125; y++) {
+    for (let x = 0; x <= 50; x++) {
+      const i = mesh.v.push([x, y, 0]) - 1;
+      if (x && y) mesh.f.push([i-52, i-51, i, i-1]);
+    }
+  }
+  assert.ok(smoothFits([mesh]));
+  const larger = structuredClone(mesh);
+  assert.ok(loopCut(larger, "0_1", 0.5));
+  assert.equal(smoothFits([larger]), false);
+  const pane = page.locator("#pane:visible");
+  const dialog = pane.locator("#projects dialog");
+  const smooth = pane.locator('[data-flip="smooth"]');
+  const canvas = pane.locator("canvas");
+  const store = async (values) => page.evaluate(({project, values}) =>
+    new Promise((resolve, reject) => {
+      const db = indexedDB.open("lens.model");
+      db.onupgradeneeded = () => db.result.createObjectStore("models");
+      db.onerror = () => reject(db.error);
+      db.onsuccess = () => {
+        const tx = db.result.transaction("models", values ? "readwrite" : "readonly");
+        const models = tx.objectStore("models");
+        let read;
+        if (values) {
+          for (const [name, m] of Object.entries(values)) {
+            const data = {active: 0, objs: [{name, m, level: 2}]};
+            models.add(JSON.stringify(data), [project, name]);
+          }
+        } else read = models.get([project, "After"]);
+        tx.oncomplete = () => { db.result.close(); resolve(read?.result); };
+        tx.onabort = () => reject(tx.error);
+      };
+    }), {project, values});
+  await store({Grid: mesh, Larger: larger});
+  const open = async (name) => {
+    await pane.locator("#projects > button").first().click();
+    await dialog.locator("select").selectOption(name);
+    await dialog.getByRole("button", {name: "Open", exact: true}).click();
+  };
+  await open("Grid");
+  await dialog.waitFor({state: "hidden"});
+  await pane.locator('[data-mode="edit"]').click();
+  await pane.locator('[data-eye="2+"]').click();
+  await page.waitForTimeout(550);
+  await smooth.click();
+  await pane.locator('#dock [data-do="undo"]').click();
+  assert.equal(await smooth.getAttribute("aria-pressed"), "true");
+  await pane.locator('[data-tool="loop"]').click();
+  await canvas.click();
+  await pane.locator("#say").filter({hasText: /100,000/}).waitFor();
+  assert.ok(await pane.locator('#dock [data-do="redo"]').isEnabled());
+  await open("Larger");
+  await dialog.getByRole("alert").filter({hasText: /100,000/}).waitFor();
+  await dialog.getByRole("button", {name: "Cancel"}).click();
+  await pane.locator("#projects > button").last().click();
+  await dialog.locator("input").fill("After");
+  await dialog.getByRole("button", {name: "Save", exact: true}).click();
+  await dialog.waitFor({state: "hidden"});
+  assert.deepEqual(JSON.parse(await store()).objs, [{name: "Grid", m: mesh, level: 2}]);
+  await pane.locator('#dock [data-do="redo"]').click();
+  assert.equal(await smooth.getAttribute("aria-pressed"), "false");
+}
