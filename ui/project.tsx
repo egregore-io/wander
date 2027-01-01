@@ -6,6 +6,7 @@ async function models<T>(
   request: (store: IDBObjectStore) => IDBRequest<T>,
 ) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    // Keep the original database name so existing projects survive the plugin rename.
     const open = indexedDB.open("lens.model");
     open.onupgradeneeded = () => open.result.createObjectStore("models");
     open.onsuccess = () => resolve(open.result);
