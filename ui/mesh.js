@@ -510,6 +510,18 @@ function remove(m, type, S) {
   }
   tidy(m);
 }
+// The first subdivision makes one quad per face corner. The second
+// splits each of those quads into four, even on mixed polygon meshes.
+export function smoothFits(meshes) {
+  let remaining = 100000;
+  for (const m of meshes)
+    for (const face of m.f) {
+      remaining -= face.length * 4;
+      if (remaining < 0) return false;
+    }
+  return true;
+}
+
 /* Catmull-Clark, the same rule Sculta's subsurf uses */
 function smoother(m) {
   const e = edges(m),

@@ -1,4 +1,4 @@
-import { V, K, ends, copy, normalOf, centre, edges, tidy, SHAPES, facing, strip, loopCut, edgeLoop, bevel, merge, fill, bridge, remove, smoother, volume, simple } from "./mesh.js";
+import { V, K, ends, copy, normalOf, centre, edges, tidy, SHAPES, facing, strip, loopCut, edgeLoop, bevel, merge, fill, bridge, remove, smoother, smoothFits, volume, simple } from "./mesh.js";
 import { start, apply } from "./gesture";
 import { createFastRenderer } from "./fast";
 import { sceneSource } from "../engine/encode.mjs";
@@ -429,9 +429,12 @@ export function mount(root, core) {
         }
     });
   }
-  const shownMesh = (o, lv = o.level) => {
+  const smoothLimit = "Smooth would exceed 100,000 faces";
+  const tooLarge = (o) => o.level && !smoothFits([o.m]);
+  const shownMesh = (o) => {
+    if (tooLarge(o)) throw Error(smoothLimit);
     let m = o.m;
-    for (let i = 0; i < lv; i++) m = smoother(m);
+    for (let i = 0; i < o.level; i++) m = smoother(m);
     return m;
   };
   let due = false;
@@ -985,6 +988,7 @@ export function mount(root, core) {
           tell("There is no border to work on");
           return;
         }
+        if (tooLarge(me())) return rejectGesture();
         modal.normal = facing(
           m,
           mirror
@@ -1113,6 +1117,10 @@ export function mount(root, core) {
         ),
     };
   }
+  function rejectGesture() {
+    finish(false);
+    tell(smoothLimit);
+  }
   function run() {
     const g = modal,
       x = amount();
@@ -1122,6 +1130,7 @@ export function mount(root, core) {
       me().m = copy(g.start);
       if (x.n > 0) {
         const f = bevel(me().m, g.edges, x.n, g.segs);
+        if (tooLarge(me())) return rejectGesture();
         sel = new Set(f.filter((i) => me().m.f[i]));
         g.faces = sel.size > 0;
       }
@@ -1164,10 +1173,11 @@ export function mount(root, core) {
   function change(f, fail) {
     const previous = shot();
     const ok = f(mesh());
-    if (ok === false) {
+    const exceeded = tooLarge(me());
+    if (ok === false || exceeded) {
       put(previous);
       all();
-      return tell(fail);
+      return tell(exceeded ? smoothLimit : fail);
     }
     keep(true, previous);
     all();
@@ -1246,9 +1256,11 @@ export function mount(root, core) {
     join: () => {
       if (picked.size < 2)
         return tell("Select two or more objects, with Shift");
-      keep();
       const [a, ...l] = [...picked].sort((x, y) => x - y),
         m = objs[a].m;
+      if (objs[a].level && !smoothFits([m, ...l.map((i) => objs[i].m)]))
+        return tell(smoothLimit);
+      keep();
       for (const i of l) {
         const n = m.v.length;
         m.v.push(...objs[i].m.v);
@@ -1994,8 +2006,8 @@ export function mount(root, core) {
       } else {
         const l = mode === "object" && picked.size ? [...picked] : [active],
           v = objs[l[0]].level ? 0 : 2;
-        if (v && l.some((i) => objs[i].m.f.reduce((n, f) => n + f.length * 4, 0) > 100000))
-          return tell("Smooth would exceed 100,000 faces");
+        if (v && l.some((i) => !smoothFits([objs[i].m])))
+          return tell(smoothLimit);
         keep();
         for (const i of l) objs[i].level = v;
       }
@@ -2303,6 +2315,7 @@ export function mount(root, core) {
         validate(m);
         if (typeof name !== "string" || ![0, 2].includes(level))
           throw Error("Invalid object");
+        if (tooLarge({ m, level })) throw Error(smoothLimit);
         return { m: { v: m.v, f: m.f }, name, level };
       });
       if (modal) finish(false);
