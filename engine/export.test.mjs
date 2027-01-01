@@ -185,3 +185,23 @@ test("shrinking soft reach returns released points to their initial positions", 
   assert.deepEqual(m.v[1], list[1].p);
   assert.equal(m.v[0][2], 10);
 });
+
+test("a bevel cannot collapse or reverse a box rim", async () => {
+  const { SHAPES, bevel, tidy, V, normalOf } = await import("../ui/mesh.js");
+  const rim = new Set(["4_5", "5_6", "6_7", "4_7"]);
+  for (const width of [19, 19.99, 20, 21, 40]) {
+    const m = SHAPES.box();
+    const faces = bevel(m, rim, width);
+    if (width >= 20) {
+      assert.deepEqual(faces, []);
+      assert.deepEqual(m, SHAPES.box());
+      continue;
+    }
+    assert.ok(faces.length);
+    tidy(m);
+    for (const f of m.f) assert.ok(V.len(normalOf(m, f)) > 0);
+    const top = m.f[1].map((i) => m.v[i]);
+    const r = 20 - width;
+    assert.deepEqual(top, [[-r,-r,40],[r,-r,40],[r,r,40],[-r,r,40]]);
+  }
+});

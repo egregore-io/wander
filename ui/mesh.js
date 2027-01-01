@@ -260,7 +260,8 @@ function bevel(m, sel, w, segs = 1) {
               (near.get(o).some(([i]) => sel.has(i)) ? 0.48 : 0.95),
           );
         }
-  w = Math.min(w, room);
+  if (!(w > 0 && w <= room)) return [];
+  const originalCount = m.v.length;
   const v = m.v,
     slid = new Map(),
     corner = new Map(),
@@ -349,6 +350,15 @@ function bevel(m, sel, w, segs = 1) {
       pb = at(F, b),
       qa = at(G, a),
       qb = at(G, b);
+    // The two inset edges must still run in the original direction.
+    // Checking area alone misses a rim that has passed through its center.
+    const direction = V.sub(v[b], v[a]);
+    const minimum = V.dot(direction, direction) * 1e-8;
+    if (!(V.dot(V.sub(v[pb], v[pa]), direction) > minimum &&
+          V.dot(V.sub(v[qb], v[qa]), direction) > minimum)) {
+      v.length = originalCount;
+      return [];
+    }
     const line = (p, q, c) => {
       if (arcs.has(p + ">" + q)) return [p, ...arcs.get(p + ">" + q), q];
       const o = [p];

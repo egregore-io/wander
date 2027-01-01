@@ -1139,6 +1139,7 @@ export function mount(root, core) {
     if (!g) return;
     modal = null;
     stage.classList.remove("busy");
+    const refused = ok && g.kind === "bevel" && g.now.n > 0 && !g.faces;
     if (ok && g.kind === "bevel") {
       ok = g.now.n > 0 && g.faces;
       if (ok) tidy(mesh());
@@ -1157,6 +1158,7 @@ export function mount(root, core) {
       }
     }
     all();
+    if (refused) tell("Try a smaller bevel on this edge");
   }
   /* ---- tools that are not a grab ---- */
   function change(f, fail) {
