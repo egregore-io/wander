@@ -40,6 +40,7 @@ try {
   const { default: createPlugin } = await import(pathToFileURL(entry));
   const plugin = createPlugin({react, reactDOM, jsxRuntime});
   assert.equal(typeof plugin.activate, "function");
+  for (const method of ["start", "health", "stop"]) assert.equal(typeof plugin.lifecycle[method], "function");
 
   // Exercise the compiled browser worker with a real message port and the
   // bundled engine. No Lens checkout or local Wasm lookup in the worker.

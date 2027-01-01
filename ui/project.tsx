@@ -38,10 +38,14 @@ const control: CSSProperties = {
 export function ProjectFiles({
   project,
   serialize,
+  begin,
+  saved,
   load,
 }: {
   project: string;
   serialize: () => string;
+  begin: () => () => void;
+  saved: (project: string, text: string) => void;
   load: (text: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -78,6 +82,7 @@ export function ProjectFiles({
   const replace = action === "Save" && names?.includes(title);
   async function apply() {
     if (!project || !title || !names || busy) return;
+    const end = begin();
     setBusy(true);
     setError("");
     try {
@@ -87,6 +92,7 @@ export function ProjectFiles({
         await models("readwrite", (store) =>
           replace ? store.put(text, key) : store.add(text, key),
         );
+        saved(project, text);
       } else {
         const text = await models("readonly", (store) => store.get(key));
         if (typeof text !== "string") throw new Error("Model unavailable.");
@@ -98,6 +104,7 @@ export function ProjectFiles({
         cause instanceof Error ? cause.message : "Model operation failed.",
       );
     } finally {
+      end();
       setBusy(false);
     }
   }

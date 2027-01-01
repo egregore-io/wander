@@ -205,3 +205,31 @@ test("a bevel cannot collapse or reverse a box rim", async () => {
     assert.deepEqual(top, [[-r,-r,40],[r,-r,40],[r,r,40],[-r,r,40]]);
   }
 });
+
+test("a saved pane still protects unsaved work in another project", async () => {
+  const { lifecycle, paneActivity } = await import("../ui/lifetime.js");
+  const reports = new Map();
+  const controller = new AbortController();
+  lifecycle.start({
+    signal: controller.signal,
+    reportActivity: (key, value) => value ? reports.set(key, value) : reports.delete(key),
+    onDispose: fn => controller.signal.addEventListener("abort", fn),
+  });
+  const pane = paneActivity("model");
+  const draft = {};
+  pane.change("garden", draft);
+  pane.saved("house", {});
+  const finish = pane.begin();
+  assert.deepEqual(reports.get("model"), {busy:true, unsaved:true});
+  finish();
+  pane.saved("garden", draft);
+  assert.deepEqual(reports.get("model"), {busy:false, unsaved:false});
+  pane.change("garden", {});
+  assert.equal(reports.get("model").unsaved, true);
+  pane.change("garden", draft);
+  assert.equal(reports.get("model").unsaved, false);
+  pane.close();
+  lifecycle.stop("disabled");
+  controller.abort();
+  assert.equal(reports.size, 0);
+});

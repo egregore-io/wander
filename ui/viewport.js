@@ -3,7 +3,12 @@ import { start, apply } from "./gesture";
 import { createFastRenderer } from "./fast";
 import { sceneSource } from "../engine/encode.mjs";
 import { exportModel, runScript } from "./export";
-export function mount(root, core) {
+export function mount(root, core, activity) {
+  let token = null;
+  function dirty() {
+    token = {};
+    activity.change(scope, token);
+  }
   let disposed = false;
   const events = new AbortController();
   const listen = (name, handler) =>
@@ -88,6 +93,7 @@ export function mount(root, core) {
   // Snapshots share immutable source strings. The pre-gesture snapshot
   // survives a cancelled gesture without creating a project version.
   function changed() {
+    dirty();
     if (matches && original && versions.at(-1) !== original)
       versions = [...versions, original];
     if (draft !== null && draft !== original) pending = draft;
@@ -120,16 +126,19 @@ export function mount(root, core) {
     }
   }
   editor.oninput = () => {
+    dirty();
     draft = editor.value;
     message("Unapplied edits");
   };
   $("#current").onclick = () => {
+    dirty();
     draft = null;
     editor.value = liveSource();
     message("");
     editor.focus();
   };
   $("#resume").onclick = () => {
+    dirty();
     editor.value = draft = pending;
     pending = null;
     refresh();
@@ -137,6 +146,7 @@ export function mount(root, core) {
     editor.focus();
   };
   $("#source").onclick = () => {
+    dirty();
     if (draft !== null && draft !== original) pending = draft;
     refresh();
     editor.value = draft = original;
@@ -178,6 +188,7 @@ export function mount(root, core) {
       )
         return;
     }
+    const endJob = activity.begin();
     busy = true;
     $("#apply").disabled = true;
     message("Running locally…");
@@ -191,6 +202,7 @@ export function mount(root, core) {
       // newly submitted text that was in the editor just before Apply.
       draft = null;
       keep(false);
+      dirty();
       objs = scene;
       active = 0;
       mode = "object";
@@ -211,6 +223,7 @@ export function mount(root, core) {
       if (!disposed && revision === base)
         message(String(error.message || error).slice(0, 600), true);
     } finally {
+      endJob();
       busy = false;
       $("#apply").disabled = false;
       draw();
@@ -218,6 +231,7 @@ export function mount(root, core) {
   }
 
   const shot = () => ({
+      token,
       original,
       versions,
       pending,
@@ -231,6 +245,8 @@ export function mount(root, core) {
       sel: new Set(sel),
     }),
     put = (s) => {
+      token = s.token;
+      activity.change(scope, token);
       objs = s.objs.map((o) => ({ ...o, m: copy(o.m) }));
       ({ active, mode, type, original, versions, pending, matches, draft } = s);
       revision++;
@@ -1041,6 +1057,7 @@ export function mount(root, core) {
       }
     }
     told = null;
+    activity.drag(true);
     stage.classList.add("busy");
     run();
   }
@@ -1147,6 +1164,7 @@ export function mount(root, core) {
     const g = modal;
     if (!g) return;
     modal = null;
+    activity.drag(false);
     stage.classList.remove("busy");
     const refused = ok && g.kind === "bevel" && g.now.n > 0 && !g.faces;
     if (ok && g.kind === "bevel") {
@@ -2114,7 +2132,8 @@ export function mount(root, core) {
     let m;
     try {
       const project = scope;
-      const bytes = await file.arrayBuffer();
+      const endRead = activity.begin();
+      const bytes = await file.arrayBuffer().finally(endRead);
       if (disposed || project !== scope) return;
       m = (kind === "stl" ? readStl : readObj)(bytes);
       validate(m);
@@ -2215,6 +2234,7 @@ export function mount(root, core) {
       throw Error("Empty mesh");
   }
   async function download(format) {
+    const endJob = activity.begin();
     try {
       const bytes = await exportModel(
         objs.map((o) => shownMesh(o)),
@@ -2232,6 +2252,8 @@ export function mount(root, core) {
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch (error) {
       tell(error.message || "Export failed");
+    } finally {
+      endJob();
     }
   }
   const observer = new ResizeObserver(draw);
@@ -2250,6 +2272,20 @@ export function mount(root, core) {
   // Keep unsaved edits, camera and undo stacks scoped to that pane and project.
   let scope = null;
   const sessions = new Map();
+  function serialize() {
+    if (modal) finish();
+    if (!objs.length) throw Error("Open or add a shape first");
+    for (const o of objs) validate(o.m);
+    return JSON.stringify({
+      objs,
+      active,
+      original,
+      versions,
+      pending,
+      matches,
+      draft,
+    });
+  }
   const initial = shot();
   const defaultCamera = { ...cam };
   all();
@@ -2282,25 +2318,18 @@ export function mount(root, core) {
         fingers.clear();
         $("#box").hidden = true;
         $("#replace").close();
+        scope = next;
         put(previous?.state ?? initial);
         all();
       }
       scope = next;
     },
-    serialize() {
-      if (modal) finish();
-      if (!objs.length) throw Error("Open or add a shape first");
-      for (const o of objs) validate(o.m);
-      return JSON.stringify({
-        objs,
-        active,
-        original,
-        versions,
-        pending,
-        matches,
-        draft,
-      });
+    begin: activity.begin,
+    saved(project, text) {
+      if (!disposed && scope === project && !modal && objs.length && text === serialize())
+        activity.saved(project, token);
     },
+    serialize,
     load(text, project) {
       if (project !== scope || disposed) return;
       const saved = JSON.parse(text);
@@ -2320,6 +2349,8 @@ export function mount(root, core) {
       });
       if (modal) finish(false);
       keep(false);
+      token = {};
+      activity.saved(scope, token);
       versions = Array.isArray(saved.versions)
         ? saved.versions.filter((v) => typeof v === "string")
         : [];
