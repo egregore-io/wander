@@ -84,11 +84,20 @@ export async function checkShapingHistory(page) {
   const pane = page.locator("#pane:visible");
   const smooth = pane.locator('[data-flip="smooth"]');
   await pane.locator('[data-new="box"]').click();
+  await pane.locator('[data-tool="select"]').click();
+  await pane.locator('[data-eye="2+"]').click();
+  const canvas = pane.locator("canvas");
+  // Wait for the orbit to finish before picking the top face.
+  await page.waitForTimeout(550);
+  await canvas.click();
   await smooth.click();
   await pane.locator('#dock [data-do="undo"]').click();
   assert.equal(await smooth.getAttribute("aria-pressed"), "false");
   await pane.locator("canvas").focus();
-  for (const key of ["1", "a", "f", "m", "Control+Shift+z"])
+  for (const key of ["b", "2", "0", "Enter"]) await page.keyboard.press(key);
+  await pane.locator("#say").filter({ hasText: /smaller bevel/ }).waitFor();
+  assert.equal(await pane.locator('#dock [data-do="redo"]').isEnabled(), true);
+  for (const key of ["Escape", "1", "a", "f", "m", "Control+Shift+z"])
     await page.keyboard.press(key);
   assert.equal(await smooth.getAttribute("aria-pressed"), "true");
 }
