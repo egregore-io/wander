@@ -138,3 +138,50 @@ test("a script returns editable named quads and rejects broken input", async () 
   assert.deepEqual(copy.map(polygons), scene.map(polygons));
   await assert.rejects(evaluateModel(wasm, "bad = box("));
 });
+
+test("shaping a box preserves closed edge loops and exportable faces", async () => {
+  const { SHAPES, edges, bevel, loopCut, fill, merge, smoother, tidy } =
+    await import("../ui/mesh.js");
+  const wasm = readFileSync(new URL("./wasm/sculta.wasm", import.meta.url));
+  const cut = SHAPES.box();
+  assert.equal(loopCut(cut, "0_1", 0.5).length, 4);
+  assert.equal(cut.f.length, 10);
+  const rounded = SHAPES.box();
+  assert.ok(bevel(rounded, new Set(["4_5"]), 2, 3).length);
+  tidy(rounded);
+  const open = SHAPES.box();
+  const [rim] = open.f.splice(1, 1);
+  assert.equal(fill(open, new Set(rim.slice(0, 3))), false);
+  assert.equal(fill(open, new Set(rim)), true);
+  const joined = SHAPES.box();
+  assert.equal(merge(joined, new Set(joined.v.keys())), null);
+  assert.equal(merge(joined, new Set([0, 1])), 0);
+  tidy(joined);
+  assert.equal(joined.v.length, 7);
+  const smooth = smoother(smoother(open));
+  assert.equal(smooth.f.length, 96);
+  for (const m of [cut, rounded, open, joined, smooth]) {
+    assert.ok([...edges(m).values()].every((e) => e.f.length === 2));
+    const bytes = await encodeScene(wasm, [m], "stl");
+    assert.equal(Buffer.from(bytes).readUInt32LE(80), m.f.reduce((n,f) => n + f.length - 2, 0));
+  }
+});
+
+test("shrinking soft reach returns released points to their initial positions", async () => {
+  const { start, apply } = await import("../ui/gesture.js");
+  const { SHAPES } = await import("../ui/mesh.js");
+  const { instance: { exports: core } } = await WebAssembly.instantiate(
+    readFileSync(new URL("../core/edit.wasm", import.meta.url)),
+  );
+  const m = SHAPES.box();
+  start(core, [m], null);
+  const list = m.v.map((p,j) => ({p: [...p], j, w: j ? 0.5 : 1}));
+  const pull = () => apply(core, {kind:"move", soft:true, list, pivot:[0,0,0]},
+    {v:[0,0,10], n:10}, {m}, [], false);
+  pull();
+  assert.equal(m.v[1][2], 5);
+  list[1].w = 0;
+  pull();
+  assert.deepEqual(m.v[1], list[1].p);
+  assert.equal(m.v[0][2], 10);
+});
