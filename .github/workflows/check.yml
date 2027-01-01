@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22.18.0
       - name: Test bundled engines and verify the plugin archive
-        run: npm run verify
+        run: npm run verify:clean
       - name: Prepare Rust WebAssembly target
         run: rustup target add wasm32-unknown-unknown
       - name: Test and rebuild the editing core

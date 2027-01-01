@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Build a deterministic, pure-Node `.tgz` plugin archive and `.sha256` file in `dist/`.
+ * Build a deterministic, prebuilt `.tgz` plugin archive and `.sha256` file in `dist/`.
  * Works identically on Windows and Linux with zero external archive tools.
  */
+import { buildUI } from "./build-ui.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,8 +16,10 @@ const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, "lens-plugin.jso
 const pluginId = manifest.id;
 const version = manifest.version;
 
-const INCLUDE_FILES = ["lens-plugin.json", "LICENSE", "README.md","THIRD_PARTY.md"];
-const INCLUDE_DIRS = ["assets", "engine", "core", "notices", "ui"];
+const INCLUDE_FILES = [
+  "lens-package.json", "lens-plugin.json", manifest.logo, "LICENSE", "README.md",
+  "THIRD_PARTY.md", "core/LICENSE", "engine/LICENSE",
+];
 const BLOCK = 512;
 
 function writeOctal(buf, offset, length, value) {
@@ -57,30 +60,13 @@ function addFile(relPosix) {
   entries.push({ path: relPosix, data: fs.readFileSync(full) });
 }
 
-function walkDir(relDir) {
-  const fullDir = path.join(repoRoot, ...relDir.split("/"));
-  for (const item of fs.readdirSync(fullDir, { withFileTypes: true })) {
-    if (item.name === "__pycache__" || item.name.endsWith(".pyc") || item.name.endsWith(".pyo")) {
-      continue;
-    }
-    const rel = `${relDir}/${item.name}`;
-    if (item.isDirectory()) {
-      walkDir(rel);
-      continue;
-    }
-    if (item.name.endsWith(".test.mjs")) {
-      continue;
-    }
-    addFile(rel);
-  }
+for (const file of INCLUDE_FILES) addFile(file);
+for (const file of fs.readdirSync(path.join(repoRoot, "notices"))) {
+  if (file.endsWith(".txt")) addFile("notices/" + file);
 }
-
-for (const file of INCLUDE_FILES) {
-  if (fs.existsSync(path.join(repoRoot, file))) addFile(file);
-}
-for (const dir of INCLUDE_DIRS) {
-  if (fs.existsSync(path.join(repoRoot, dir))) walkDir(dir);
-}
+const { module: source, worker } = await buildUI();
+entries.push({path: "ui/index.mjs", data: Buffer.from(source)});
+export { worker };
 
 entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
@@ -93,7 +79,10 @@ for (const entry of entries) {
 }
 chunks.push(Buffer.alloc(BLOCK * 2, 0));
 
-const gz = zlib.gzipSync(Buffer.concat(chunks), { level: 9, mtime: 0 });
+const tar = Buffer.concat(chunks);
+console.log("Tar SHA-256:", crypto.createHash("sha256").update(tar).digest("hex"));
+const gz = zlib.gzipSync(tar, { level: 9, mtime: 0 });
+gz[9] = 255; // OS-independent gzip header.
 const sha = crypto.createHash("sha256").update(gz).digest("hex");
 
 const outIdx = process.argv.indexOf("--out-dir");
